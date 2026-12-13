@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vonix AI - Full Version</title>
-    <!-- Tailwind CSS CDN -->
+    <title>Vonix AI</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -18,689 +17,263 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #1e1f20; border-radius: 9999px; }
         ::-webkit-scrollbar-thumb:hover { background: #333537; }
-        
+
         .vonix-glow {
             filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.25));
         }
-        .silver-gradient-text {
-            background: linear-gradient(90deg, #ffffff 0%, #a8c7fa 50%, #787982 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+        .message-user {
+            background: #1a1a1e;
+            border: 1px solid #2a2a30;
+        }
+        .typing-dot {
+            animation: blink 1.4s infinite both;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink {
+            0% { opacity: 0.2; }
+            20% { opacity: 1; }
+            100% { opacity: 0.2; }
+        }
+        #sidebarOverlay { display: none; }
+        @media (max-width: 767px) {
+            #sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+            }
+            #sidebar.open {
+                transform: translateX(0);
+            }
+            #sidebarOverlay.open {
+                display: block;
+            }
+        }
+        textarea#chatInput {
+            resize: none;
+            field-sizing: content;
         }
     </style>
 </head>
-<body class="bg-black text-[#e3e3e3] h-screen w-screen flex overflow-hidden selection:bg-white/20 selection:text-white">
+<body class="bg-black text-[#e3e3e3] min-h-dvh flex flex-col md:flex-row overflow-x-hidden selection:bg-white/20 selection:text-white">
 
-    <!-- Account Modal (Login / Register) -->
-    <div id="authModal" class="fixed inset-0 bg-black/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
-        <div class="bg-[#121215] border border-[#27272f] rounded-3xl max-w-sm w-full p-6 space-y-4 relative vonix-glow">
-            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-[#1e1f24] text-[#9ca3af] hover:text-white flex items-center justify-center cursor-pointer">
+    <!-- API Key Modal -->
+    <div id="keyModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-[#131316] border border-[#24242a] rounded-3xl max-w-sm w-full p-6 space-y-4 text-center relative vonix-glow">
+            <button type="button" onclick="closeKeyModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-[#1e1f24] text-[#9ca3af] hover:text-white flex items-center justify-center cursor-pointer">
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
+            <div class="w-12 h-12 bg-white/5 rounded-full flex items-center justify-center mx-auto border border-white/10">
+                <i class="fa-solid fa-key text-white text-sm"></i>
+            </div>
+            <h3 class="text-lg font-medium text-white">Connect Vonix Brain</h3>
+            <p class="text-xs text-[#9ca3af]">Paste your Google AI Studio API key below to activate live AI responses.</p>
+            <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-[#0b0b0d] border border-[#24242a] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-white/40">
+            <button type="button" onclick="saveApiKey()" class="w-full bg-white hover:bg-[#e2e2e6] text-black text-xs font-medium py-2.5 rounded-xl transition cursor-pointer">Save Key</button>
+            <p class="text-[10px] text-[#6b6b73]">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" class="underline hover:text-white">aistudio.google.com/apikey</a></p>
+        </div>
+    </div>
 
-            <div class="text-center space-y-1">
-                <div class="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center mx-auto border border-white/10">
-                    <i class="fa-solid fa-user text-white text-xs"></i>
+    <!-- Account Login / Register Modal -->
+    <div id="authModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-[#111114] border border-[#24242a] rounded-3xl max-w-sm w-full p-6 space-y-4 relative vonix-glow">
+            <button type="button" onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-[#1e1f24] text-[#9ca3af] hover:text-white flex items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+            <div class="text-center space-y-1.5">
+                <div class="w-11 h-11 bg-white/5 rounded-full flex items-center justify-center mx-auto border border-white/10">
+                    <i class="fa-solid fa-user-shield text-white text-sm"></i>
                 </div>
-                <h3 id="authModalTitle" class="text-lg font-semibold text-white">تسجيل الدخول في Vonix</h3>
-                <p class="text-xs text-[#9ca3af]">أنشئ حساباً أو سجل دخولك لحفظ دردشاتك واشتراك البرو.</p>
+                <h3 id="authTitle" class="text-lg font-semibold text-white">Sign in to Vonix</h3>
+                <p id="authSubtitle" class="text-xs text-[#9ca3af]">Sign in or create an account to save your chats and Vonix Pro subscription.</p>
             </div>
-
-            <div id="authAlert" class="hidden text-xs px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-center"></div>
-
-            <div class="grid grid-cols-2 bg-[#08080a] p-1 rounded-xl border border-[#202028]">
-                <button type="button" id="tabLoginBtn" onclick="switchAuthMode('login')" class="py-1.5 text-xs font-medium rounded-lg bg-[#1c1c24] text-white cursor-pointer">دخول</button>
-                <button type="button" id="tabRegisterBtn" onclick="switchAuthMode('register')" class="py-1.5 text-xs font-medium rounded-lg text-[#8e9196] hover:text-white cursor-pointer">حساب جديد</button>
+            <div id="authAlert" class="hidden text-xs px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-center"></div>
+            <div class="grid grid-cols-2 bg-[#0a0a0c] p-1 rounded-xl border border-[#1f1f24]">
+                <button type="button" id="tabLogin" onclick="switchAuthTab('login')" class="py-1.5 text-xs font-medium rounded-lg bg-[#1d1d22] text-white transition cursor-pointer">Sign In</button>
+                <button type="button" id="tabRegister" onclick="switchAuthTab('register')" class="py-1.5 text-xs font-medium rounded-lg text-[#8e9196] hover:text-white transition cursor-pointer">Create Account</button>
             </div>
-
-            <form onsubmit="handleAuthForm(event)" class="space-y-3">
-                <div id="nameBox" class="hidden">
-                    <label class="block text-[11px] text-[#9ca3af] mb-1">الاسم الكامل</label>
-                    <input type="text" id="inputName" placeholder="اسمك الكريم" class="w-full bg-[#08080a] border border-[#202028] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-white/40">
+            <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
+                <div id="nameFieldWrapper" class="hidden">
+                    <label class="block text-[11px] text-[#9ca3af] mb-1">Full Name</label>
+                    <input type="text" id="authName" placeholder="Your name" class="w-full bg-[#0a0a0c] border border-[#24242a] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-white/40">
                 </div>
                 <div>
-                    <label class="block text-[11px] text-[#9ca3af] mb-1">البريد الإلكتروني</label>
-                    <input type="email" id="inputEmail" required placeholder="name@example.com" class="w-full bg-[#08080a] border border-[#202028] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-white/40">
+                    <label class="block text-[11px] text-[#9ca3af] mb-1">Email</label>
+                    <input type="email" id="authEmail" required placeholder="you@example.com" class="w-full bg-[#0a0a0c] border border-[#24242a] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-white/40">
                 </div>
                 <div>
-                    <label class="block text-[11px] text-[#9ca3af] mb-1">كلمة المرور</label>
-                    <input type="password" id="inputPassword" required placeholder="••••••••" class="w-full bg-[#08080a] border border-[#202028] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-white/40">
+                    <label class="block text-[11px] text-[#9ca3af] mb-1">Password</label>
+                    <input type="password" id="authPassword" required placeholder="••••••••" class="w-full bg-[#0a0a0c] border border-[#24242a] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-white/40">
                 </div>
                 <button type="submit" id="authSubmitBtn" class="w-full bg-white hover:bg-[#e2e2e6] text-black text-xs font-semibold py-2.5 rounded-xl transition cursor-pointer mt-2">
-                    تسجيل الدخول
+                    Sign In
                 </button>
             </form>
         </div>
     </div>
 
-    <!-- Pro Subscription Modal ($10 / 15 SAR - 30 Days Exact) -->
-    <div id="proModal" class="fixed inset-0 bg-black/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
-        <div class="bg-[#121215] border border-[#27272f] rounded-3xl max-w-md w-full p-6 space-y-4 relative vonix-glow">
-            <button onclick="closeProModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-[#1e1f24] text-[#9ca3af] hover:text-white flex items-center justify-center cursor-pointer">
+    <!-- Vonix Pro Modal -->
+    <div id="proModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-[#111114] border border-[#2a2a34] rounded-3xl max-w-md w-full p-6 space-y-5 relative vonix-glow">
+            <button type="button" onclick="closeProModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-[#1e1f24] text-[#9ca3af] hover:text-white flex items-center justify-center cursor-pointer">
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
-
             <div class="text-center space-y-2">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-white">
-                    <i class="fa-solid fa-sparkles text-[#a8c7fa]"></i> باقة VONIX PRO
+                    <i class="fa-solid fa-sparkles text-[#a8c7fa]"></i> VONIX PRO
                 </span>
-                <h3 class="text-xl font-semibold text-white">ترقية الحساب إلى Pro</h3>
+                <h3 class="text-xl font-semibold text-white">Upgrade to Vonix Pro</h3>
                 <div class="flex items-baseline justify-center gap-2 pt-1">
                     <span class="text-3xl font-bold text-white">$10</span>
                     <span class="text-sm text-[#9ca3af]">/</span>
                     <span class="text-2xl font-bold text-[#a8c7fa]">15 ريال</span>
-                    <span class="text-xs text-[#787880]">/ شهرياً (30 يوم بالضبط)</span>
+                    <span class="text-xs text-[#787880]">/ month (30 days)</span>
                 </div>
-                <p id="proModalUserEmail" class="text-[11px] text-[#8e9196]"></p>
+                <p id="proAccountLabel" class="text-[11px] text-[#8e9196]"></p>
             </div>
-
-            <div class="bg-[#08080a] border border-[#202028] rounded-2xl p-4 space-y-2 text-xs text-[#d1d1d6]">
-                <div class="flex items-center gap-2"><i class="fa-solid fa-check text-[#a8c7fa]"></i> محرك ذكاء اصطناعي متقدم وأسرع بالردود</div>
-                <div class="flex items-center gap-2"><i class="fa-solid fa-check text-[#a8c7fa]"></i> حفظ سجل المحادثات والدردشات للأبد</div>
-                <div class="flex items-center gap-2"><i class="fa-solid fa-clock text-[#a8c7fa]"></i> صالح لمدة شهر كامل (30 يوماً) على حسابك</div>
+            <div class="bg-[#0a0a0c] border border-[#1f1f24] rounded-2xl p-4 space-y-2.5 text-xs text-[#d1d1d6]">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-check text-[#a8c7fa]"></i>
+                    <span>Access to Vonix 2.6 Pro Reasoning & Deep Code Mode</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-check text-[#a8c7fa]"></i>
+                    <span>Unlimited messages, priority speed & saved cloud history</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-clock text-[#a8c7fa]"></i>
+                    <span>Valid for exactly 1 month (30 days) on your account</span>
+                </div>
             </div>
-
-            <div id="proActiveStatus" class="hidden text-center p-3 rounded-xl bg-[#1a1f2e] border border-[#a8c7fa]/30 text-xs text-[#a8c7fa]"></div>
-
-            <button id="proSubscribeActionBtn" onclick="subscribePro()" class="w-full bg-white hover:bg-[#e2e2e6] text-black text-xs font-semibold py-3 rounded-xl transition cursor-pointer">
-                تفعيل الاشتراك الآن — $10 / 15 ريال
+            <div id="proStatusBox" class="hidden text-center p-3 rounded-2xl bg-[#16181f] border border-[#a8c7fa]/30 text-xs text-[#a8c7fa]"></div>
+            <button type="button" id="subscribeProBtn" onclick="activateProSubscription()" class="w-full bg-white hover:bg-[#e2e2e6] text-black text-xs font-semibold py-3 rounded-xl transition cursor-pointer">
+                Subscribe Now — $10 / 15 ريال
             </button>
+            <p class="text-[10px] text-center text-[#6b6b73]">Demo mode: subscription is simulated and stored locally.</p>
         </div>
     </div>
 
-    <!-- Sidebar -->
-    <aside id="sidebar" class="w-64 bg-[#0b0b0d] border-r border-[#1a1a1e] flex flex-col transition-all duration-300 z-30 shrink-0 h-full">
+    <!-- Mobile sidebar overlay -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/60 z-20 md:hidden" onclick="closeSidebar()"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="w-64 bg-[#0b0b0d] border-r border-[#1a1a1e] flex flex-col transition-all duration-300 z-30 shrink-0 h-dvh fixed md:relative">
         <div class="p-3.5 flex items-center justify-between">
-            <button onclick="toggleSidebar()" class="w-9 h-9 rounded-full hover:bg-[#1a1a1e] flex items-center justify-center text-[#9ca3af] hover:text-white cursor-pointer" title="Toggle Sidebar">
+            <button type="button" onclick="toggleSidebar()" class="w-10 h-10 rounded-full hover:bg-[#1a1a1e] flex items-center justify-center text-[#9ca3af] hover:text-white transition-colors cursor-pointer" title="Menu">
                 <i class="fa-solid fa-bars text-sm"></i>
             </button>
-            <span id="sidebarPlanBadge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-[#151518] border border-[#242429] text-[#8e9196]">Free Plan</span>
+            <span id="sidebarPlanTag" class="text-[10px] px-2.5 py-0.5 rounded-full bg-[#151518] border border-[#242429] text-[#8e9196]">Guest</span>
         </div>
 
-        <div class="px-3 mb-3">
-            <button onclick="startNewChat()" class="w-full inline-flex items-center justify-center gap-2 bg-[#151518] hover:bg-[#1f1f24] border border-[#242429] text-xs font-medium text-[#e3e3e3] py-2.5 px-4 rounded-full transition cursor-pointer">
-                <i class="fa-solid fa-plus text-[10px] text-[#9ca3af]"></i>
-                <span>محادثة جديدة</span>
+        <div class="px-3 mb-4">
+            <button type="button" onclick="createNewChat()" class="w-full inline-flex items-center justify-center gap-3 bg-[#151518] hover:bg-[#1f1f24] border border-[#242429] text-sm font-medium text-[#e3e3e3] py-2.5 px-4 rounded-full transition-all cursor-pointer">
+                <i class="fa-solid fa-plus text-xs text-[#9ca3af]"></i>
+                <span>New chat</span>
             </button>
         </div>
 
-        <div class="px-4 mb-2 text-[10px] font-medium text-[#6e6e77] uppercase tracking-wider">السجل</div>
-        <div id="historyListContainer" class="flex-1 overflow-y-auto px-2 space-y-1"></div>
+        <div class="px-4 mb-2 text-[11px] font-medium text-[#6e6e77] uppercase tracking-wider">Recent</div>
+        <div id="chatHistoryList" class="flex-1 overflow-y-auto px-2 space-y-0.5"></div>
 
-        <!-- Sidebar Bottom Pro & Auth Buttons -->
         <div class="p-3 border-t border-[#1a1a1e] space-y-2 shrink-0">
-            <button onclick="openProModalTrigger()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-full bg-[#141418] hover:bg-[#1c1c22] border border-[#26262e] text-xs font-medium text-white transition cursor-pointer">
-                <span class="flex items-center gap-2"><i class="fa-solid fa-sparkles text-[#a8c7fa]"></i> <span id="sidebarProText">ترقية إلى Pro</span></span>
-                <span class="text-[10px] text-[#9ca3af]">15﷼</span>
+            <button type="button" onclick="handleProButtonClick()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-full bg-[#141418] hover:bg-[#1c1c22] border border-[#26262e] text-xs font-medium text-white transition-colors cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-sparkles text-[#a8c7fa]"></i>
+                    <span id="sidebarProBtnText">Upgrade to Pro</span>
+                </span>
+                <span class="text-[10px] text-[#9ca3af]">$10 / 15﷼</span>
             </button>
-            <div id="sidebarAuthArea" class="pt-1">
-                <!-- Injected via JS -->
-            </div>
+
+            <button type="button" onclick="openKeyModal()" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-full hover:bg-[#151518] text-xs font-medium text-[#c4c7c5] transition-colors cursor-pointer">
+                <i class="fa-solid fa-key text-white/80"></i>
+                <span>API Settings</span>
+            </button>
+
+            <div id="sidebarAuthArea" class="pt-0.5"></div>
         </div>
     </aside>
 
-    <!-- Main Section -->
-    <main class="flex-1 flex flex-col h-full bg-black relative min-w-0">
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col min-h-dvh md:h-dvh bg-black relative min-w-0">
 
-        <!-- Top Bar -->
-        <header class="h-14 flex items-center justify-between px-4 border-b border-[#1a1a1e]/40 shrink-0">
+        <header class="h-14 flex items-center justify-between px-4 md:px-6 shrink-0 border-b border-[#1a1a1e]/40 bg-black z-20">
             <div class="flex items-center gap-3">
-                <button onclick="toggleSidebar()" class="w-9 h-9 rounded-full hover:bg-[#151518] flex items-center justify-center text-[#9ca3af] hover:text-white cursor-pointer">
+                <button type="button" onclick="toggleSidebar()" id="mobileMenuBtn" class="w-10 h-10 rounded-full hover:bg-[#151518] flex items-center justify-center text-[#9ca3af] hover:text-white transition-colors cursor-pointer md:hidden">
                     <i class="fa-solid fa-bars text-sm"></i>
                 </button>
-                <div class="flex items-center gap-2 text-sm font-medium text-white">
+                <div class="flex items-center gap-2 text-base font-medium tracking-tight text-white px-2 py-1 rounded-xl">
                     <span>Vonix</span>
-                    <span id="topVersionBadge" class="text-[10px] font-normal text-[#7e7e86] bg-[#141417] border border-[#242429] px-2 py-0.5 rounded-full">2.6</span>
+                    <span id="modelVersionBadge" class="text-[10px] font-normal text-[#7e7e86] bg-[#141417] border border-[#242429] px-2 py-0.5 rounded-full">2.6</span>
                 </div>
             </div>
-
-            <div id="topHeaderAccount" class="flex items-center gap-2">
-                <!-- Injected via JS -->
-            </div>
+            <div id="headerAccountArea" class="flex items-center gap-2"></div>
         </header>
 
-        <!-- Chat Area -->
-        <div id="mainScrollArea" class="flex-1 overflow-y-auto px-4 flex flex-col justify-center items-center">
-            
+        <div id="mainScrollArea" class="flex-1 overflow-y-auto px-4 flex flex-col">
+
             <!-- Welcome Screen -->
-            <div id="welcomeScreen" class="w-full max-w-2xl mx-auto py-6 flex flex-col items-center text-center">
-                <div class="mb-4 relative flex flex-col items-center vonix-glow">
-                    <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M52 14C30.5 14 14 30.8 14 51.5C14 72.2 30.8 89 51.5 89C68.5 89 82.8 77.7 87.4 62.2C81.8 72.5 70.8 79.5 58.2 79.5C39.8 79.5 25 64.7 25 46.3C25 32.1 33.9 19.9 46.4 15.1C48.2 14.4 50.1 14 52 14Z" fill="url(#cGrad)"/>
-                        <text x="53" y="59" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-weight="500" font-size="34" letter-spacing="-1">ai</text>
-                        <defs><linearGradient id="cGrad" x1="14" y1="14" x2="87" y2="89" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#C8CCD4"/><stop offset="1" stop-color="#757882"/></linearGradient></defs>
+            <div id="welcomeScreen" class="w-full max-w-2xl mx-auto py-10 flex flex-col items-center text-center my-auto">
+                <div class="mb-6 relative flex flex-col items-center vonix-glow">
+                    <svg id="vonixFallbackSvg" width="84" height="84" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M52 14C30.5 14 14 30.8 14 51.5C14 72.2 30.8 89 51.5 89C68.5 89 82.8 77.7 87.4 62.2C81.8 72.5 70.8 79.5 58.2 79.5C39.8 79.5 25 64.7 25 46.3C25 32.1 33.9 19.9 46.4 15.1C48.2 14.4 50.1 14 52 14Z" fill="url(#crescentGrad)"/>
+                        <text x="56" y="50" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-weight="500" font-size="16" letter-spacing="-0.4">vonix</text>
+                        <text x="56" y="68" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-weight="500" font-size="18" letter-spacing="-0.4">ai</text>
+                        <defs>
+                            <linearGradient id="crescentGrad" x1="14" y1="14" x2="87" y2="89" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#FFFFFF"/>
+                                <stop offset="0.5" stop-color="#C8CCD4"/>
+                                <stop offset="1" stop-color="#757882"/>
+                            </linearGradient>
+                        </defs>
                     </svg>
                 </div>
-                <h1 class="text-2xl font-medium tracking-tight mb-2">
-                    <span id="welcomeGreetingText" class="silver-gradient-text">مرحباً، كيف يمكنني مساعدتك اليوم؟</span>
+
+                <h1 class="text-3xl md:text-4xl font-semibold tracking-tight text-white mb-3">
+                    How can I help you today?
                 </h1>
-                <p class="text-xs text-[#787880] mb-6">اسأل أي شيء، اكتب أكواد برمجية، أو اطلب أفكار مشاريع بكل سلاسة.</p>
+                <p class="text-sm text-[#9ca3af] mb-8 max-w-md">
+                    Vonix 2.6 — reasoning, coding, research & creative work.<br>
+                    <span id="keyStatusText" class="text-emerald-400/90">Ready to chat (local mode). Optional: add a Google AI key for smarter replies.</span>
+                </p>
 
-                <div class="flex flex-wrap items-center justify-center gap-2 max-w-xl">
-                    <button type="button" onclick="useQuickPrompt('اكتب لي كود صفحة هبوط داكنة بـ HTML و Tailwind')" class="bg-[#111114] hover:bg-[#1a1a1f] border border-[#222228] text-xs text-[#d1d1d6] px-3.5 py-2 rounded-full transition cursor-pointer">
-                        <i class="fa-solid fa-code text-[#8e9196] mr-1.5"></i> اكتب كود
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
+                    <button type="button" onclick="startSuggestion('Explain quantum computing in simple terms')" class="text-left px-4 py-3.5 rounded-2xl bg-[#121214] border border-[#242429] hover:bg-[#1a1a1e] hover:border-[#333] transition text-sm text-[#d1d1d6] cursor-pointer">
+                        <i class="fa-solid fa-atom text-[#a8c7fa] mr-2 text-xs"></i>
+                        Explain quantum computing simply
                     </button>
-                    <button type="button" onclick="useQuickPrompt('عطني ٥ أفكار مشاريع تقنية مربحة')" class="bg-[#111114] hover:bg-[#1a1a1f] border border-[#222228] text-xs text-[#d1d1d6] px-3.5 py-2 rounded-full transition cursor-pointer">
-                        <i class="fa-regular fa-lightbulb text-[#8e9196] mr-1.5"></i> أفكار مشاريع
+                    <button type="button" onclick="startSuggestion('Write a clean Python function to reverse a linked list')" class="text-left px-4 py-3.5 rounded-2xl bg-[#121214] border border-[#242429] hover:bg-[#1a1a1e] hover:border-[#333] transition text-sm text-[#d1d1d6] cursor-pointer">
+                        <i class="fa-solid fa-code text-[#a8c7fa] mr-2 text-xs"></i>
+                        Write a Python linked-list reverse
                     </button>
-                    <button type="button" onclick="useQuickPrompt('اشرح لي كيف يعمل الذكاء الاصطناعي ببساطة')" class="bg-[#111114] hover:bg-[#1a1a1f] border border-[#222228] text-xs text-[#d1d1d6] px-3.5 py-2 rounded-full transition cursor-pointer">
-                        <i class="fa-solid fa-wand-magic-sparkles text-[#8e9196] mr-1.5"></i> اشرح لي موضوع
+                    <button type="button" onclick="startSuggestion('Help me plan a 7-day trip to Tokyo on a budget')" class="text-left px-4 py-3.5 rounded-2xl bg-[#121214] border border-[#242429] hover:bg-[#1a1a1e] hover:border-[#333] transition text-sm text-[#d1d1d6] cursor-pointer">
+                        <i class="fa-solid fa-plane text-[#a8c7fa] mr-2 text-xs"></i>
+                        Plan a 7-day Tokyo trip
+                    </button>
+                    <button type="button" onclick="startSuggestion('Create a professional email to request a meeting')" class="text-left px-4 py-3.5 rounded-2xl bg-[#121214] border border-[#242429] hover:bg-[#1a1a1e] hover:border-[#333] transition text-sm text-[#d1d1d6] cursor-pointer">
+                        <i class="fa-solid fa-envelope text-[#a8c7fa] mr-2 text-xs"></i>
+                        Draft a professional meeting email
                     </button>
                 </div>
             </div>
 
-            <!-- Chat Feed -->
-            <div id="chatFeed" class="hidden w-full max-w-2xl mx-auto py-6 space-y-4"></div>
-
+            <!-- Chat Messages -->
+            <div id="chatMessages" class="hidden w-full max-w-3xl mx-auto py-6 space-y-6 flex-1"></div>
         </div>
 
-        <!-- Input Box -->
-        <div class="w-full bg-black py-3 px-4 shrink-0">
-            <div class="max-w-2xl mx-auto">
-                <form onsubmit="submitMessage(event)" class="bg-[#131316] border border-[#24242a] focus-within:border-[#3e3e48] rounded-[24px] px-4 py-2.5 transition shadow-xl">
-                    <textarea id="chatInputText" rows="1" placeholder="اطرح سؤالك على Vonix..." 
-                        class="w-full bg-transparent text-sm text-white placeholder-[#787880] focus:outline-none resize-none max-h-32 leading-relaxed"
-                        oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"
-                        onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitMessage(event);}"></textarea>
-                    
-                    <div class="flex items-center justify-between mt-1 pt-1">
-                        <span class="text-[10px] text-emerald-400 font-medium flex items-center gap-1.5">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Vonix Engine Active
-                        </span>
-                        <button type="submit" class="w-8 h-8 rounded-full bg-white text-black hover:bg-[#e2e2e6] flex items-center justify-center transition cursor-pointer">
-                            <i class="fa-solid fa-arrow-up text-xs"></i>
-                        </button>
-                    </div>
-                </form>
-                <div class="text-center mt-2">
-                    <span class="text-[10px] text-[#5e5e66]">Vonix AI جاهز تماماً للرد الفوري بدون أي مفاتيح خارجية.</span>
+        <!-- Bottom Input -->
+        <div class="shrink-0 px-4 pb-5 pt-2 bg-gradient-to-t from-black via-black/95 to-transparent">
+            <div class="max-w-3xl mx-auto">
+                <div class="relative flex items-end gap-2 bg-[#121214] border border-[#242429] rounded-3xl px-3 py-2.5 focus-within:border-[#3a3a42] transition">
+                    <textarea id="chatInput" rows="1" placeholder="Message Vonix..." 
+                        class="flex-1 max-h-40 overflow-y-auto px-2 py-2 text-sm text-white bg-transparent outline-none placeholder:text-[#6b6b73] resize-none"
+                        onkeydown="handleInputKey(event)"></textarea>
+                    <button type="button" id="sendBtn" onclick="sendMessage()" 
+                        class="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center hover:bg-[#e2e2e6] transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer" disabled>
+                        <i class="fa-solid fa-arrow-up text-sm"></i>
+                    </button>
                 </div>
+                <p class="text-center text-[10px] text-[#5a5a62] mt-2.5">
+                    Vonix may make mistakes. Verify important information. · Powered by Google Gemini
+                </p>
             </div>
         </div>
-
     </main>
-
-    <script>
-        const USERS_DB_KEY = 'vonix_users_v2';
-        const SESSION_USER_KEY = 'vonix_session_user';
-        const CHATS_DB_KEY = 'vonix_chats_v2';
-        const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000; // 30 days exact
-
-        let chats = JSON.parse(localStorage.getItem(CHATS_DB_KEY)) || [];
-        let activeChatId = null;
-        let currentAuthMode = 'login';
-        let triggerProAfterAuth = false;
-
-        window.onload = function() {
-            verifyProExpiration();
-            refreshUI();
-            renderChatHistory();
-            setInterval(() => {
-                verifyProExpiration();
-                refreshUI();
-            }, 25000);
-        };
-
-        // --- Database Helpers ---
-        function fetchUsers() { return JSON.parse(localStorage.getItem(USERS_DB_KEY)) || {}; }
-        function persistUsers(db) { localStorage.setItem(USERS_DB_KEY, JSON.stringify(db)); }
-        function getActiveUser() {
-            const email = localStorage.getItem(SESSION_USER_KEY);
-            if (!email) return null;
-            const db = fetchUsers();
-            return db[email] || null;
-        }
-
-        function verifyProExpiration() {
-            const email = localStorage.getItem(SESSION_USER_KEY);
-            if (!email) return;
-            const db = fetchUsers();
-            const usr = db[email];
-            if (usr && usr.isPro && usr.proExpiresAt) {
-                if (Date.now() >= usr.proExpiresAt) {
-                    usr.isPro = false;
-                    usr.proExpiresAt = null;
-                    db[email] = usr;
-                    persistUsers(db);
-                }
-            }
-        }
-
-        function checkUserPro(usr) {
-            if (!usr || !usr.isPro || !usr.proExpiresAt) return false;
-            return Date.now() < usr.proExpiresAt;
-        }
-
-        // --- UI & Account Management ---
-        function refreshUI() {
-            const usr = getActiveUser();
-            const topAccount = document.getElementById('topHeaderAccount');
-            const sidebarAuth = document.getElementById('sidebarAuthArea');
-            const planBadge = document.getElementById('sidebarPlanBadge');
-            const proText = document.getElementById('sidebarProText');
-            const versionBadge = document.getElementById('topVersionBadge');
-            const greeting = document.getElementById('welcomeGreetingText');
-
-            if (usr) {
-                const isProActive = checkUserPro(usr);
-                const initial = usr.name ? usr.name[0].toUpperCase() : usr.email[0].toUpperCase();
-
-                if (isProActive) {
-                    const daysLeft = Math.max(1, Math.ceil((usr.proExpiresAt - Date.now()) / (1000*60*60*24)));
-                    planBadge.textContent = `PRO • ${daysLeft} أيام متبقية`;
-                    planBadge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-[#1a1f2e] border border-[#a8c7fa]/40 text-[#a8c7fa] font-medium';
-                    proText.textContent = 'Vonix Pro (مفعل)';
-                    versionBadge.textContent = '2.6 PRO';
-                    versionBadge.className = 'text-[10px] font-medium text-[#a8c7fa] bg-[#161a24] border border-[#a8c7fa]/30 px-2 py-0.5 rounded-full';
-                } else {
-                    planBadge.textContent = 'Free Plan';
-                    planBadge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-[#151518] border border-[#242429] text-[#8e9196]';
-                    proText.textContent = 'ترقية إلى Pro';
-                    versionBadge.textContent = '2.6';
-                    versionBadge.className = 'text-[10px] font-normal text-[#7e7e86] bg-[#141417] border border-[#242429] px-2 py-0.5 rounded-full';
-                }
-
-                greeting.textContent = `مرحباً ${usr.name || usr.email.split('@')[0]}، كيف يمكنني مساعدتك اليوم؟`;
-
-                topAccount.innerHTML = `
-                    <div class="flex items-center gap-2 bg-[#121216] border border-[#27272f] pl-3 pr-1.5 py-1 rounded-full">
-                        <span class="text-xs text-white max-w-[100px] truncate">${escapeHTML(usr.name || usr.email)}</span>
-                        ${isProActive ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#a8c7fa] text-black">PRO</span>' : ''}
-                        <div class="w-6 h-6 rounded-full bg-[#22222a] flex items-center justify-center text-[11px] font-semibold text-white">${initial}</div>
-                        <button onclick="logOutUser()" title="تسجيل الخروج" class="w-6 h-6 rounded-full hover:bg-[#27272f] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
-                            <i class="fa-solid fa-right-from-bracket text-[10px]"></i>
-                        </button>
-                    </div>
-                `;
-
-                sidebarAuth.innerHTML = `
-                    <button onclick="logOutUser()" class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[#131317] hover:bg-[#1a1a20] border border-[#202028] text-xs text-gray-300 hover:text-white transition cursor-pointer">
-                        <i class="fa-solid fa-right-from-bracket text-[10px]"></i> تسجيل الخروج
-                    </button>
-                `;
-            } else {
-                planBadge.textContent = 'Guest';
-                planBadge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-[#151518] border border-[#242429] text-[#8e9196]';
-                proText.textContent = 'ترقية إلى Pro';
-                versionBadge.textContent = '2.6';
-                greeting.textContent = 'مرحباً، كيف يمكنني مساعدتك اليوم؟';
-
-                topAccount.innerHTML = `
-                    <button onclick="openAuthModal('login')" class="text-xs font-medium text-gray-300 hover:text-white px-3 py-1.5 rounded-full hover:bg-[#16161a] transition cursor-pointer">دخول</button>
-                    <button onclick="openAuthModal('register')" class="text-xs font-medium bg-white text-black hover:bg-[#e2e2e6] px-3.5 py-1.5 rounded-full transition cursor-pointer">حساب جديد</button>
-                `;
-
-                sidebarAuth.innerHTML = `
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button onclick="openAuthModal('login')" class="py-2 px-2 rounded-xl bg-[#131317] hover:bg-[#1a1a20] border border-[#202028] text-xs text-gray-300 text-center transition cursor-pointer">تسجيل دخول</button>
-                        <button onclick="openAuthModal('register')" class="py-2 px-2 rounded-xl bg-white text-black text-xs font-semibold text-center transition cursor-pointer">إنشاء حساب</button>
-                    </div>
-                `;
-            }
-        }
-
-        // --- Modals Control ---
-        function openAuthModal(mode = 'login', msg = '') {
-            currentAuthMode = mode;
-            switchAuthMode(mode);
-            const alertBox = document.getElementById('authAlert');
-            if (msg) {
-                alertBox.textContent = msg;
-                alertBox.classList.remove('hidden');
-            } else {
-                alertBox.classList.add('hidden');
-            }
-            const modal = document.getElementById('authModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeAuthModal() {
-            document.getElementById('authModal').classList.add('hidden');
-            document.getElementById('authModal').classList.remove('flex');
-            triggerProAfterAuth = false;
-        }
-
-        function switchAuthMode(mode) {
-            currentAuthMode = mode;
-            const btnLogin = document.getElementById('tabLoginBtn');
-            const btnReg = document.getElementById('tabRegisterBtn');
-            const nameBox = document.getElementById('nameBox');
-            const title = document.getElementById('authModalTitle');
-            const submitBtn = document.getElementById('authSubmitBtn');
-
-            if (mode === 'register') {
-                btnReg.className = 'py-1.5 text-xs font-medium rounded-lg bg-[#1c1c24] text-white cursor-pointer';
-                btnLogin.className = 'py-1.5 text-xs font-medium rounded-lg text-[#8e9196] hover:text-white cursor-pointer';
-                nameBox.classList.remove('hidden');
-                title.textContent = 'إنشاء حساب جديد في Vonix';
-                submitBtn.textContent = 'إنشاء الحساب';
-            } else {
-                btnLogin.className = 'py-1.5 text-xs font-medium rounded-lg bg-[#1c1c24] text-white cursor-pointer';
-                btnReg.className = 'py-1.5 text-xs font-medium rounded-lg text-[#8e9196] hover:text-white cursor-pointer';
-                nameBox.classList.add('hidden');
-                title.textContent = 'تسجيل الدخول في Vonix';
-                submitBtn.textContent = 'تسجيل الدخول';
-            }
-        }
-
-        function handleAuthForm(e) {
-            e.preventDefault();
-            const email = document.getElementById('inputEmail').value.trim().toLowerCase();
-            const pass = document.getElementById('inputPassword').value.trim();
-            const name = document.getElementById('inputName').value.trim();
-            const alertBox = document.getElementById('authAlert');
-            const db = fetchUsers();
-
-            if (currentAuthMode === 'register') {
-                if (db[email]) {
-                    alertBox.textContent = 'هذا البريد مسجل مسبقاً، يرجى تسجيل الدخول.';
-                    alertBox.classList.remove('hidden');
-                    return;
-                }
-                db[email] = {
-                    name: name || email.split('@')[0],
-                    email: email,
-                    password: pass,
-                    isPro: false,
-                    proExpiresAt: null
-                };
-                persistUsers(db);
-                localStorage.setItem(SESSION_USER_KEY, email);
-            } else {
-                const userObj = db[email];
-                if (!userObj || userObj.password !== pass) {
-                    alertBox.textContent = 'البريد أو كلمة المرور غير صحيحة.';
-                    alertBox.classList.remove('hidden');
-                    return;
-                }
-                localStorage.setItem(SESSION_USER_KEY, email);
-            }
-
-            verifyProExpiration();
-            refreshUI();
-            const openProNext = triggerProAfterAuth;
-            closeAuthModal();
-            document.querySelector('#authModal form').reset();
-
-            if (openProNext) {
-                openProModalTrigger();
-            }
-        }
-
-        function logOutUser() {
-            localStorage.removeItem(SESSION_USER_KEY);
-            refreshUI();
-        }
-
-        function openProModalTrigger() {
-            const usr = getActiveUser();
-            if (!usr) {
-                triggerProAfterAuth = true;
-                openAuthModal('register', 'يجب تسجيل الدخول أو إنشاء حساب أولاً لكي يتم حفظ اشتراك البرو في حسابك.');
-                return;
-            }
-            verifyProExpiration();
-            const freshUser = getActiveUser();
-            const isPro = checkUserPro(freshUser);
-
-            document.getElementById('proModalUserEmail').textContent = `الحساب: ${freshUser.email}`;
-            const statusBox = document.getElementById('proActiveStatus');
-            const subBtn = document.getElementById('proSubscribeActionBtn');
-
-            if (isPro) {
-                const exp = new Date(freshUser.proExpiresAt).toLocaleDateString('ar-SA', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                statusBox.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> باقة Vonix Pro مفعلة على حسابك حتى <strong>${exp}</strong> (شهر كامل بالضبط).`;
-                statusBox.classList.remove('hidden');
-                subBtn.textContent = 'الاشتراك مفعل حالياً ($10 / 15 ريال)';
-                subBtn.disabled = true;
-                subBtn.className = 'w-full bg-[#1b2230] text-[#a8c7fa] border border-[#a8c7fa]/30 text-xs font-semibold py-3 rounded-xl cursor-default';
-            } else {
-                statusBox.classList.add('hidden');
-                subBtn.textContent = 'تفعيل الاشتراك الآن — $10 / 15 ريال';
-                subBtn.disabled = false;
-                subBtn.className = 'w-full bg-white hover:bg-[#e2e2e6] text-black text-xs font-semibold py-3 rounded-xl transition cursor-pointer';
-            }
-
-            const m = document.getElementById('proModal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
-        }
-
-        function closeProModal() {
-            document.getElementById('proModal').classList.add('hidden');
-            document.getElementById('proModal').classList.remove('flex');
-        }
-
-        function subscribePro() {
-            const email = localStorage.getItem(SESSION_USER_KEY);
-            if (!email) {
-                closeProModal();
-                openProModalTrigger();
-                return;
-            }
-            const db = fetchUsers();
-            if (!db[email]) return;
-
-            db[email].isPro = true;
-            db[email].proExpiresAt = Date.now() + ONE_MONTH_MS; // Exact 30 days
-            persistUsers(db);
-            refreshUI();
-            openProModalTrigger();
-        }
-
-        // --- Chat & Assistant Logic ---
-        function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('hidden');
-        }
-
-        function useQuickPrompt(txt) {
-            const input = document.getElementById('chatInputText');
-            input.value = txt;
-            input.focus();
-        }
-
-        function startNewChat() {
-            activeChatId = 'chat_' + Date.now();
-            chats.unshift({ id: activeChatId, title: 'محادثة جديدة', messages: [] });
-            saveChatsToStorage();
-            renderChatHistory();
-            showWelcomeView();
-        }
-
-        function showWelcomeView() {
-            document.getElementById('welcomeScreen').classList.remove('hidden');
-            const feed = document.getElementById('chatFeed');
-            feed.classList.add('hidden');
-            feed.innerHTML = '';
-        }
-
-        function showFeedView() {
-            document.getElementById('welcomeScreen').classList.add('hidden');
-            document.getElementById('chatFeed').classList.remove('hidden');
-        }
-
-        function generateAIResponse(query) {
-            const q = query.trim();
-            const lower = q.toLowerCase();
-            const isArabic = /[\u0600-\u06FF]/.test(q);
-            const usr = getActiveUser();
-            const isPro = checkUserPro(usr);
-
-            // Math support
-            if (/^[0-9+\-*/().\s]+$/.test(q) && /[+\-*/]/.test(q)) {
-                try {
-                    const val = Function('"use strict";return (' + q + ')')();
-                    if (!isNaN(val)) return isArabic ? `النتيجة: **${val}**` : `Result: **${val}**.`;
-                } catch(e){}
-            }
-
-            if (/^(hi|hello|salam|السلام|مرحبا|هلا)/i.test(lower)) {
-                return isArabic
-                    ? `أهلاً بك في **Vonix ${isPro ? '2.6 Pro' : '2.6'}**! أنا هنا لمساعدتك في كتابة البرمجة، الإجابة على استفساراتك، أو صياغة الأفكار. بماذا نبدا؟`
-                    : `Hello! I am **Vonix ${isPro ? '2.6 Pro' : '2.6'}**, ready to assist you with code, answers, and creative brainstorming. What would you like to do?`;
-            }
-
-            if (lower.includes('code') || lower.includes('html') || lower.includes('كود') || lower.includes('برمجة')) {
-                return isArabic
-                    ? `تفضل كود المكون الاحترافي بنمط داكن:
-
-<div class="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl text-white">
-  <h3 class="font-semibold text-base">Vonix Component</h3>
-  <p class="text-xs text-zinc-400 mt-1">مصمم بعناية ليناسب جميع الشاشات.</p>
-</div>
-
-هل تحب أن أضيف عليه تفاعلاً بلغة JavaScript؟`
-                    : `Here is a clean responsive dark card snippet:
-
-<div class="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl text-white">
-  <h3 class="font-semibold text-base">Vonix Component</h3>
-  <p class="text-xs text-zinc-400 mt-1">Optimized for all devices.</p>
-</div>
-
-Let me know if you want JavaScript functionality added!`;
-            }
-
-            if (lower.includes('idea') || lower.includes('أفكار') || lower.includes('مشاريع')) {
-                return isArabic
-                    ? `إليك ٥ أفكار مشاريع تقنية ممتازة:
-1. **مساعد مراجعة واجهات المستخدم بالذكاء الاصطناعي**
-2. **منصة إدارة مهام لامركزية للمستقلين**
-3. **أداة تلخيص الفيديوهات التعليمية تلقائياً**
-4. **بوت واتساب ذكي لحجز المواعيد وإدارة العملاء**
-5. **مُنشئ صفحات هبوط بالذكاء الاصطناعي**`
-                    : `Here are 5 top SaaS ideas:
-1. AI UI/UX design auditor
-2. Decentralized freelancer task manager
-3. Instant educational video summarizer
-4. Smart WhatsApp booking bot
-5. AI-powered landing page generator`;
-            }
-
-            return isArabic
-                ? `لقد فهمت سؤالك حول: **"${q}"**.\n\nإليك المختصر المفيد:\n• **التحليل**: التركيز على الهدف الرئيسي يختصر الكثير من الوقت.\n• **الخطوة العملية**: ابدأ بتطبيق الفكرة فوراً واختبر النتائج.\n• **المساعدة**: أخبرني إن احتجت لتفصيل أعمق أو كود برمجي معين!`
-                : `Here is the structured response for **"${q}"**:\n\n• **Core Insight**: Focus on direct and simple execution.\n• **Action Step**: Build a minimal prototype and iterate.\n• **Follow-up**: Let me know if you need code or further explanation.`;
-        }
-
-        function submitMessage(e) {
-            e.preventDefault();
-            const input = document.getElementById('chatInputText');
-            const text = input.value.trim();
-            if (!text) return;
-
-            if (!activeChatId) {
-                activeChatId = 'chat_' + Date.now();
-                chats.unshift({ id: activeChatId, title: text.slice(0, 26), messages: [] });
-            }
-
-            const currentChat = chats.find(c => c.id === activeChatId);
-            if (currentChat && currentChat.messages.length === 0) {
-                currentChat.title = text.slice(0, 26) + (text.length > 26 ? '...' : '');
-            }
-
-            showFeedView();
-            appendMsgToFeed(text, 'user');
-            if (currentChat) currentChat.messages.push({ sender: 'user', text });
-            
-            input.value = '';
-            input.style.height = 'auto';
-            saveChatsToStorage();
-            renderChatHistory();
-
-            const loaderId = 'load_' + Date.now();
-            appendLoaderToFeed(loaderId);
-
-            setTimeout(() => {
-                removeLoaderFromFeed(loaderId);
-                const reply = generateAIResponse(text);
-                appendMsgToFeed(reply, 'assistant');
-                if (currentChat) {
-                    currentChat.messages.push({ sender: 'assistant', text: reply });
-                    saveChatsToStorage();
-                }
-            }, 400);
-        }
-
-        function appendMsgToFeed(text, sender) {
-            const feed = document.getElementById('chatFeed');
-            const scrollArea = document.getElementById('mainScrollArea');
-            const isUser = sender === 'user';
-            const isArabic = /[\u0600-\u06FF]/.test(text);
-
-            const row = document.createElement('div');
-            row.className = `flex gap-3 items-start ${isUser ? 'justify-end' : ''}`;
-
-            if (isUser) {
-                row.innerHTML = `<div dir="${isArabic ? 'rtl' : 'ltr'}" class="bg-[#1b1b20] text-[#f3f3f5] px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed whitespace-pre-wrap">${escapeHTML(text)}</div>`;
-            } else {
-                row.innerHTML = `
-                    <div class="w-7 h-7 rounded-full bg-[#141418] border border-[#2a2a32] flex items-center justify-center shrink-0 mt-0.5"><span class="text-[10px] font-semibold text-white">ai</span></div>
-                    <div dir="${isArabic ? 'rtl' : 'ltr'}" class="text-[#e3e3e3] text-sm leading-relaxed pt-1 max-w-[85%] whitespace-pre-wrap">${formatMarkdown(escapeHTML(text))}</div>
-                `;
-            }
-
-            feed.appendChild(row);
-            scrollArea.scrollTop = scrollArea.scrollHeight;
-        }
-
-        function formatMarkdown(str) {
-            return str.replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
-        }
-
-        function appendLoaderToFeed(id) {
-            const feed = document.getElementById('chatFeed');
-            const scrollArea = document.getElementById('mainScrollArea');
-            const row = document.createElement('div');
-            row.id = id;
-            row.className = 'flex gap-3 items-start';
-            row.innerHTML = `
-                <div class="w-7 h-7 rounded-full bg-[#141418] border border-[#2a2a32] flex items-center justify-center shrink-0 mt-0.5"><span class="text-[10px] font-semibold text-white">ai</span></div>
-                <div class="text-sm text-[#787880] animate-pulse pt-1">Vonix is thinking...</div>
-            `;
-            feed.appendChild(row);
-            scrollArea.scrollTop = scrollArea.scrollHeight;
-        }
-
-        function removeLoaderFromFeed(id) {
-            const el = document.getElementById(id);
-            if (el) el.remove();
-        }
-
-        function escapeHTML(str) {
-            return str.replace(/[&<>'"]/g, t => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[t]));
-        }
-
-        function saveChatsToStorage() {
-            localStorage.setItem(CHATS_DB_KEY, JSON.stringify(chats));
-        }
-
-        function renderChatHistory() {
-            const container = document.getElementById('historyListContainer');
-            if (!container) return;
-            container.innerHTML = '';
-            chats.forEach(c => {
-                const item = document.createElement('div');
-                const active = c.id === activeChatId;
-                item.className = `px-3 py-1.5 rounded-full text-xs cursor-pointer truncate transition ${active ? 'bg-[#1b1b20] text-white font-medium' : 'text-[#9ca3af] hover:bg-[#131316] hover:text-white'}`;
-                item.textContent = c.title;
-                item.onclick = () => loadChatSession(c.id);
-                container.appendChild(item);
-            });
-        }
-
-        function loadChatSession(id) {
-            activeChatId = id;
-            const target = chats.find(c => c.id === id);
-            renderChatHistory();
-            if (!target || target.messages.length === 0) {
-                showWelcomeView();
-                return;
-            }
-            showFeedView();
-            const feed = document.getElementById('chatFeed');
-            feed.innerHTML = '';
-            target.messages.forEach(m => appendMsgToFeed(m.text, m.sender));
-        }
-    </script>
-</body>
-</html>
